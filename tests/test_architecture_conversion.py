@@ -227,6 +227,35 @@ def test_qwen3_5_decision_architecture_lists_marker_table():
     assert weights["mtp.layers.0.self_attn.o_proj.weight"].optional
 
 
+def test_gemma4_decision_architecture_lists_marker_table():
+    text = transformers.PretrainedConfig(
+        num_hidden_layers=4,
+        vocab_size=32,
+    )
+    vision = transformers.PretrainedConfig(num_hidden_layers=2)
+    cfg = transformers.PretrainedConfig(text_config=text, vision_config=vision)
+    cfg.model_type = "gemma4"
+    cfg.architectures = ["Gemma4ForDecision"]
+
+    arch = arch_info_for_config(cfg)
+    weights = {w.name: w for w in arch.all_weights(cfg)}
+
+    embed = weights["model.language_model.embed_tokens.weight"]
+    fusion = weights["model.language_model.embed_tokens.fusion_embedding.weight"]
+    marker = weights["marker_head.weight"]
+    assert embed.vocabulary_axis == 0
+    assert fusion.vocabulary_axis is None and not fusion.optional
+    assert marker.vocabulary_axis is None and not marker.optional
+    assert weights["lm_head.weight"].optional
+    assert weights["model.language_model.layers.0.self_attn.v_proj.weight"].optional
+    assert not weights["model.language_model.layers.0.self_attn.q_proj.weight"].optional
+    assert "model.vision_tower.encoder.layers.1.self_attn.q_proj.linear.weight" in weights
+    assert "model.vision_tower.encoder.layers.0.mlp.down_proj.linear.weight" in weights
+    assert "model.vision_tower.patch_embedder.input_proj.weight" in weights
+    assert "model.embed_vision.embedding_projection.weight" in weights
+    assert weights["model.vision_tower.std_scale"].vocabulary_axis is None
+
+
 def test_qwen3_moe_architecture_uses_json_v5_layout():
     cfg = transformers.Qwen3MoeConfig(
         vocab_size=32,
